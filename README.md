@@ -1,55 +1,107 @@
 # SIEM Security Console
 
-A full-stack Security Information and Event Management (SIEM) platform built using React, Node.js, Express, MongoDB, and Socket.IO for real-time security monitoring and threat detection.
+A full-stack Security Information and Event Management (SIEM) platform built using React, Node.js, Express, MongoDB, Socket.IO, and JWT Authentication.
 
-The system monitors Linux authentication logs, detects suspicious activities such as authentication failures and brute-force attempts, and provides an interactive dashboard for security analytics and threat intelligence.
+The platform provides real-time security monitoring, threat detection, log analysis, and security visualization across both Windows and Linux environments. Security events are collected, classified, stored in MongoDB, and displayed through an interactive dashboard with live updates.
 
 ---
 
 ## Features
 
-### Authentication & User Management
+### Authentication & Access Control
 
 * User Registration
 * Secure Login
 * JWT Authentication
-* Protected API Endpoints
+* Protected API Routes
+* Session Management
 * Logout Functionality
 
-### Security Dashboard
+---
 
-* Real-time Security Monitoring
+## Real-Time Security Monitoring
+
+* Live Security Event Streaming using Socket.IO
+* Real-Time Dashboard Updates
+* Severity-Based Event Classification
+* Device-Specific Log Isolation
+* Event Persistence using MongoDB
+
+---
+
+## Windows Security Monitoring
+
+Monitors Windows Security Event Logs and detects:
+
+* Failed Login Attempts (Event ID 4625)
+* Successful Logins (Event ID 4624)
+* User Logoff Events (Event ID 4634)
+* Privilege Escalation Events (Event ID 4672)
+* Account Enumeration Events (Event ID 4798)
+* Security Group Enumeration Events (Event ID 4799)
+* Credential Access Events (Event ID 5379)
+* Cryptographic Operations Events (Event ID 5061)
+
+---
+
+## Linux Security Monitoring
+
+Monitors Linux Authentication Logs and detects:
+
+* Authentication Failures
+* Brute Force Attempts
+* Sudo Authentication Failures
+* Failed Login Attempts
+* General System Activity
+
+---
+
+## Security Dashboard
+
 * Critical Alert Tracking
-* Event Statistics
-* Suspicious IP Detection
+* Total Security Events
 * Failed Login Monitoring
-
-### Security Alerts
-
-* Authentication Failure Detection
-* Brute Force Detection
-* Severity Classification
-* High-Risk Event Monitoring
-
-### Security Analytics
-
+* Suspicious IP Detection
 * Threat Severity Distribution
+* Top Detected Events
+* Live Security Logs
+
+---
+
+## Security Analytics
+
+* Threat Severity Analysis
+* Event Frequency Distribution
 * Attack Trend Visualization
-* Failed Login Analytics
-* Successful Login Analytics
-* Top Attacking IP Addresses
+* Top Security Events
+* Security Metrics Overview
 
-### Threat Intelligence
+---
 
-* Threat Feed Generation
-* High Risk IP Tracking
-* Flagged Country Detection
+## Threat Intelligence
+
 * Global Attack Surface Visualization
+* Suspicious Activity Tracking
+* High-Risk Threat Monitoring
+* Threat Feed Dashboard
+* Attack Origin Mapping
 
-### Reporting
+---
 
-* Export Security Logs to CSV
-* Export Security Reports to PDF
+## Security Alerts
+
+* Authentication Failure Alerts
+* Brute Force Detection Alerts
+* High Severity Event Alerts
+* Critical Incident Tracking
+
+---
+
+## Reporting
+
+* Export Logs to CSV
+* Export Reports to PDF
+* Historical Event Review
 
 ---
 
@@ -68,17 +120,68 @@ The system monitors Linux authentication logs, detects suspicious activities suc
 
 * Node.js
 * Express.js
-* MongoDB
+* MongoDB Atlas
 * Mongoose
-* JWT Authentication
 * Socket.IO
+* JWT Authentication
 
 ### Security Monitoring
 
-* Linux Authentication Logs (`/var/log/auth.log`)
-* Threat Detection Engine
-* Brute Force Identification
-* Security Event Correlation
+#### Windows
+
+* PowerShell
+* Windows Event Viewer
+* Windows Security Event Logs
+
+#### Linux
+
+* `/var/log/auth.log`
+* Authentication Log Monitoring
+* Brute Force Detection Engine
+
+---
+
+## Device-Based Log Isolation
+
+Each monitored system is assigned a unique Device ID.
+
+### Windows
+
+Uses the machine UUID:
+
+```bash
+wmic csproduct get UUID
+```
+
+### Linux
+
+Uses:
+
+```bash
+cat /etc/machine-id
+```
+
+This ensures logs from different systems remain isolated and prevents events from multiple devices from being mixed together.
+
+---
+
+## Project Architecture
+
+```text
+Windows Event Logs / Linux Auth Logs
+                    │
+                    ▼
+         Threat Detection Engine
+                    │
+                    ▼
+              MongoDB Atlas
+                    │
+                    ▼
+         Socket.IO Real-Time Layer
+                    │
+                    ▼
+          Security Dashboard UI
+```
 
 ---
 
@@ -90,45 +193,57 @@ The system monitors Linux authentication logs, detects suspicious activities suc
 
 ---
 
-### Security Dashboard
+### Windows Dashboard
 
-![Dashboard](screenshots/DashboardPage.png)
-
----
-
-### Security Dashboard (No Logs)
-
-![Dashboard No Logs](screenshots/DashboardPage-no-logs.png)
+![Windows Dashboard](screenshots/Windows-Dashboard.png)
 
 ---
 
-### Security Alerts
+### Windows Analytics
 
-![Alerts](screenshots/Alerts.png)
-
----
-
-### Security Analytics
-
-![Analytics](screenshots/Analytics.png)
+![Windows Analytics](screenshots/Windows-Analytics.png)
 
 ---
 
-### Live Security Logs
+### Windows Threat Intelligence
 
-![Logs](screenshots/Logs.png)
-
----
-
-### Threat Intelligence
-
-![Threat Intelligence](screenshots/ThreatIntel.png)
+![Windows Threat Intelligence](screenshots/Windows-ThreatIntel.png)
 
 ---
 
-### Global Attack Surface
+### Windows Security Logs
 
-![Global Attack Surface](screenshots/GlobalAttackSurface.png)
+![Windows Logs](screenshots/Windows-Logs.png)
+
+---
+
+### Linux Dashboard
+
+![Linux Dashboard](screenshots/Linux-Dashboard.png)
+
+---
+
+### Linux Analytics
+
+![Linux Analytics](screenshots/Linux-Analytics.png)
+
+---
+
+### Linux Threat Intelligence
+
+![Linux Threat Intelligence](screenshots/Linux-ThreatIntel.png)
+
+---
+
+### Linux Security Logs
+
+![Linux Logs](screenshots/Linux-Logs.png)
+
+---
+
+### Linux Security Alerts
+
+![Linux Alerts](screenshots/Linux-alerts.png)
 
 ---
 
@@ -138,40 +253,9 @@ The system monitors Linux authentication logs, detects suspicious activities suc
 
 ---
 
-## Project Structure
+### Global Attack Surface
 
-```text
-siem-project/
-│
-├── backend/
-│   ├── middleware/
-│   ├── models/
-│   ├── routes/
-│   ├── server.js
-│   ├── .env.example
-│   └── package.json
-│
-├── frontend/
-│   ├── src/
-│   ├── public/
-│   ├── .env.example
-│   └── package.json
-│
-├── screenshots/
-│
-└── README.md
-```
-
----
-
-## Requirements
-
-Before running the project, install:
-
-* Node.js 18+
-* npm
-* MongoDB Atlas Account
-* Ubuntu / Linux / WSL (Recommended)
+![Global Attack Surface](screenshots/GlobalAttackSurface.png)
 
 ---
 
@@ -189,15 +273,12 @@ cd siem-security-console
 
 ### Backend Setup
 
-Navigate to backend:
-
 ```bash
 cd backend
-
 npm install
 ```
 
-Create a `.env` file:
+Create `.env`
 
 ```env
 PORT=5000
@@ -207,7 +288,7 @@ MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_secret_key
 ```
 
-Start backend:
+Start Backend
 
 ```bash
 npm start
@@ -217,21 +298,18 @@ npm start
 
 ### Frontend Setup
 
-Navigate to frontend:
-
 ```bash
 cd frontend
-
 npm install
 ```
 
-Create a `.env` file:
+Create `.env`
 
 ```env
 REACT_APP_API_URL=http://localhost:5000
 ```
 
-Start frontend:
+Start Frontend
 
 ```bash
 npm start
@@ -239,71 +317,24 @@ npm start
 
 ---
 
-## Usage
+## Demonstrated Security Events
 
-### Create Account
+### Windows
 
-Register a new account using:
+* Login Failed
+* User Logoff
+* Privilege Escalation
+* Credential Access
+* Cryptographic Operations
+* Account Enumeration
+* Security Group Enumeration
 
-* Username
-* Email
-* Password
+### Linux
 
-### Login
-
-Authenticate using your registered credentials.
-
-### Monitor Security Events
-
-After logging in you can:
-
-* View Security Dashboard
-* Review Security Alerts
-* Analyze Attack Trends
-* Monitor Threat Intelligence
-* Export Reports
-
----
-
-## Security Features
-
-### Authentication Failure Detection
-
-Detects failed login attempts from Linux authentication logs.
-
-### Brute Force Detection
-
-Identifies repeated authentication failures and raises alerts.
-
-### Threat Intelligence
-
-Maps suspicious activity to threat feeds and attack origins.
-
-### JWT Security
-
-Protects API endpoints using JSON Web Tokens.
-
----
-
-## Important Note
-
-This project is designed to monitor Linux authentication logs.
-
-Primary log source:
-
-```text
-/var/log/auth.log
-```
-
-For full functionality run the backend on:
-
-* Ubuntu
-* Debian
-* Linux Mint
-* Kali Linux
-* WSL (Windows Subsystem for Linux)
-
-Windows users can run the dashboard interface, but log collection may require modification to read Windows Event Logs.
+* Authentication Failure
+* Brute Force Detection
+* Sudo Authentication Failure
+* System Activity Monitoring
 
 ---
 
@@ -315,18 +346,19 @@ Windows users can run the dashboard interface, but log collection may require mo
 * Multi-Host Monitoring
 * Threat Feed API Integration
 * Docker Deployment
-* Cloud Deployment
+* Kubernetes Deployment
+* Incident Response Automation
 
 ---
 
 ## Author
 
-Aryan
+**Aryan Patanwal**
 
-Cybersecurity Project
+Cybersecurity Project | SIEM Security Console
 
 ---
 
 ## License
 
-This project is intended for educational and portfolio purposes.
+This project is intended for educational, research, and portfolio purposes.

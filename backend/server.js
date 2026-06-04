@@ -1,6 +1,40 @@
 require('dotenv').config();
-const fs = require('fs');
 const chokidar = require('chokidar');
+const os = require('os');
+const fs = require('fs');
+const { execSync } = require('child_process');
+function getDeviceId() {
+
+  try {
+
+    if (process.platform === 'win32') {
+
+      return execSync(
+        'wmic csproduct get UUID'
+      )
+      .toString()
+      .split('\n')[1]
+      .trim();
+
+    }
+
+    return fs
+      .readFileSync('/etc/machine-id', 'utf8')
+      .trim();
+
+  }
+
+  catch {
+
+    return os.hostname();
+
+  }
+
+}
+
+const DEVICE_ID = getDeviceId();
+
+console.log('DEVICE ID:', DEVICE_ID);
 
 const express = require('express');
 const cors = require('cors');
@@ -12,12 +46,16 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('./models/User');
 const auth = require('./middleware/auth');
+const getWindowsEvents =
+  require('./windowsLogs');
 
 const app = express();
 
 const MONGO_URI = process.env.MONGO_URI;
 const JWT_SECRET = process.env.JWT_SECRET;
 const CLIENT_URL = process.env.CLIENT_URL;
+const isWindows =
+  process.platform === 'win32';
 
 if (!MONGO_URI) {
   console.error('Missing MONGO_URI environment variable');
@@ -62,19 +100,45 @@ const failedAttempts = {};
 app.get('/', (req, res) => {
     res.send('SIEM Backend Running');
 });
-app.get('/logs',auth , async (req, res) => {
+app.get('/logs', auth, async (req, res) => {
 
-    try {
+  try {
 
-        const logs = await Log.find().sort({ _id: -1 }).limit(50);
+    const hostname = os.hostname();
 
-        res.json(logs);
+   const logs = await Log.find({
+  deviceId: DEVICE_ID
+})
+.sort({ _id: -1 })
+.limit(50);
 
-    } catch (error) {
 
-        res.status(500).json({ error: error.message });
+    console.log('HOSTNAME:', os.hostname());
+    console.log('LOG COUNT:', logs.length);
+    console.log('REQUEST DEVICE:', DEVICE_ID);
+console.log(
+  logs.map(l => ({
+    event: l.event,
+    deviceId: l.deviceId
+  }))
+);
+    res.json(logs);
 
-    }
+  } catch (error) {
+
+    res.status(500).json({
+      error: error.message
+    });
+
+  }
+
+});
+app.get('/device', (req, res) => {
+
+  res.json({
+    deviceId: DEVICE_ID
+  });
+
 });
 app.post('/register', async (req, res) => {
 
@@ -275,31 +339,25 @@ function parseLogLine(line) {
   }
   return {
 
-    id: Date.now(),
+  id: Date.now(),
 
-    event,
+  deviceId: DEVICE_ID,
 
-    severity,
+  hostname: os.hostname(),
 
-    ip,
+  event,
 
-    user,
+  severity,
 
-    rawLog: line,
+  ip,
 
-    timestamp:
-  new Date().toLocaleTimeString(
-    'en-IN',
-    {
-      hour: '2-digit',
-      timeZone: 'Asia/Kolkata',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: true
-    }
-  )
+  user,
 
-  };
+  rawLog: line,
+
+  timestamp: new Date()
+
+};
 
 }
 
@@ -430,31 +488,23 @@ if (
 
     const bruteForceLog = {
 
-      id: Date.now(),
+  id: Date.now(),
 
-      event:
-        'BRUTE FORCE DETECTED',
+  deviceId: DEVICE_ID,
 
-      severity: 'HIGH',
+  hostname: os.hostname(),
 
-      ip:
-        log.ip || '127.0.0.1',
+  event: 'BRUTE FORCE DETECTED',
 
-      user,
+  severity: 'HIGH',
 
-      timestamp:
-        new Date().toLocaleTimeString(
-          'en-IN',
-          {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: true,
-            timeZone: 'Asia/Kolkata'
-          }
-        )
+  ip: log.ip || '127.0.0.1',
 
-    };
+  user,
+
+  timestamp: new Date()
+
+};
 
     const bruteLog =
       new Log(bruteForceLog);
@@ -479,6 +529,7 @@ if (
           new Log(log);
 
         await newLog.save();
+       
 
         io.emit('newLog', log);
 
@@ -493,6 +544,100 @@ if (
 const PORT =
   process.env.PORT || 5000;
 
+let lastEventTime = 0;
+if (isWindows) {
+
+  console.log(
+    'Windows Event Monitoring Enabled'
+  );
+
+  setInterval(async () => {
+
+    const events =
+      await getWindowsEvents();
+
+
+    for (const event of events) {
+
+      const eventTime =
+  Number(
+    event.TimeCreated
+      .match(/\d+/)[0]
+  );
+
+if (
+  eventTime <= lastEventTime
+) {
+  continue;
+}
+
+lastEventTime =
+  eventTime;
+  let severity = 'LOW';
+
+  if (event.Id === 4625) {
+    severity = 'HIGH';
+  }
+  else if (
+    event.Id === 5379 ||
+    event.Id === 5061
+  ) {
+    severity = 'MEDIUM';
+  }
+
+  const eventNames = {
+  4624: 'Login Success',
+  4625: 'Login Failed',
+  4634: 'User Logoff',
+  4672: 'Privilege Esc',
+  4798: 'Account Enum',
+  4799: 'Group Enum',
+  5061: 'Crypto Ops',
+  5379: 'Credential Access'
+};
+const eventName =
+  eventNames[event.Id] ||
+  `Windows Event ${event.Id}`;
+
+  const log = {
+
+  id: Date.now(),
+
+  deviceId: DEVICE_ID,
+
+  hostname: os.hostname(),
+
+  event: eventName,
+
+  severity,
+
+  ip: '127.0.0.1',
+
+  user:
+    event.Id === 4624 ||
+    event.Id === 4625
+      ? 'Administrator'
+      : 'SYSTEM',
+
+  timestamp: new Date()
+
+};
+
+      const newLog =
+        new Log(log);
+
+      await newLog.save();
+
+      io.emit(
+        'newLog',
+        log
+      );
+
+    }
+
+  }, 15000);
+
+}
 server.listen(PORT, () => {
   console.log(
     `Server running on port ${PORT}`

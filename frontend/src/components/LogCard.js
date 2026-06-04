@@ -4,7 +4,7 @@ function LogCard({ log }) {
 
     <div className="
       grid
-      grid-cols-5
+      grid-cols-[1fr_1fr_2fr_1fr_1fr_1fr]
       items-center
       px-6
       py-4
@@ -16,48 +16,53 @@ function LogCard({ log }) {
       text-sm
     ">
 
-      <div className="text-white">
-        {log.event}
-      </div>
-
-      <div className="text-slate-300">
-        {log.user}
-      </div>
-
       <div className="text-slate-400">
-        {log.ip}
-      </div>
+  {new Date(log.timestamp)
+    .toLocaleDateString()}
+</div>
 
-      <div>
-
-        <span className={`
-          px-3
-          py-1
-          rounded-full
-          text-xs
-          font-semibold
-
-          ${
-            log.severity === 'HIGH'
-              ? 'bg-red-500/10 text-red-400'
-              : log.severity === 'MEDIUM'
-              ? 'bg-yellow-500/10 text-yellow-400'
-              : 'bg-green-500/10 text-green-400'
-          }
-        `}>
-
-          {log.severity}
-
-        </span>
-
-      </div>
-
-      <div className="
+<div className="
   text-slate-400
-  text-sm
   whitespace-nowrap
 ">
-  {log.timestamp}
+  {new Date(log.timestamp)
+    .toLocaleTimeString()}
+</div>
+
+<div className="text-white">
+  {log.event}
+</div>
+
+<div className="text-slate-300">
+  {log.user}
+</div>
+
+<div className="text-slate-400">
+  {log.ip}
+</div>
+
+<div>
+
+  <span className={`
+    px-3
+    py-1
+    rounded-full
+    text-xs
+    font-semibold
+
+    ${
+      log.severity === 'HIGH'
+        ? 'bg-red-500/10 text-red-400'
+        : log.severity === 'MEDIUM'
+        ? 'bg-yellow-500/10 text-yellow-400'
+        : 'bg-green-500/10 text-green-400'
+    }
+  `}>
+
+    {log.severity}
+
+  </span>
+
 </div>
 
     </div>

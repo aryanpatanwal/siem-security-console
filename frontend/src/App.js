@@ -35,8 +35,19 @@ function App() {
       setLogs([]);
       return;
     }
-
+   
     const fetchLogs = async () => {
+      const deviceRes = await fetch(
+  `${process.env.REACT_APP_API_URL}/device`
+);
+
+const deviceData =
+  await deviceRes.json();
+
+localStorage.setItem(
+  'deviceId',
+  deviceData.deviceId
+);
       try {
         const res = await fetch(
           `${process.env.REACT_APP_API_URL}/logs`,
@@ -73,18 +84,32 @@ function App() {
   }
 );
     socket.on('newLog', (log) => {
-      setLogs((prevLogs) => [log, ...prevLogs]);
 
-      if (
-        log.event &&
-        log.event.includes('BRUTE FORCE')
-      ) {
-        setActiveAlert(log);
-        setTimeout(() => {
-          setActiveAlert(null);
-        }, 10000);
-      }
-    });
+  const currentDeviceId =
+    localStorage.getItem('deviceId');
+
+  if (
+    log.deviceId !== currentDeviceId
+  ) {
+    return;
+  }
+
+  setLogs((prevLogs) => [log, ...prevLogs]);
+
+  if (
+    log.event &&
+    log.event.includes('BRUTE FORCE')
+  ) {
+
+    setActiveAlert(log);
+
+    setTimeout(() => {
+      setActiveAlert(null);
+    }, 10000);
+
+  }
+
+});
 
     return () => {
       socket.off('newLog');
@@ -294,27 +319,28 @@ function App() {
               </div>
 
               <div className="
-                grid
-                grid-cols-5
-                gap-4
-                px-5
-                py-4
-                text-xs
-                uppercase
-                tracking-wider
-                text-slate-500
-                border-b
-                border-slate-800
-                bg-slate-900/40
-              ">
+  grid
+  grid-cols-[1fr_1fr_2fr_1fr_1fr_1fr]
+  gap-4
+  px-5
+  py-4
+  text-xs
+  uppercase
+  tracking-wider
+  text-slate-500
+  border-b
+  border-slate-800
+  bg-slate-900/40
+">
 
-                <div>Event</div>
-                <div>User</div>
-                <div>IP Address</div>
-                <div>Severity</div>
-                <div>Timestamp</div>
+  <div>Date</div>
+  <div>Time</div>
+  <div>Event</div>
+  <div>User</div>
+  <div>IP Address</div>
+  <div>Severity</div>
 
-              </div>
+</div>
 
               {filteredLogs.length === 0 ? (
 
@@ -333,7 +359,7 @@ function App() {
   filteredLogs.map((log) => (
 
     <LogCard
-      key={log._id}
+      key={log.id}
       log={log}
     />
 

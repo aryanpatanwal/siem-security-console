@@ -1,22 +1,40 @@
 import {
-  LineChart,
-  Line,
+  BarChart,
+  Bar,
   XAxis,
+  YAxis,
   Tooltip,
   ResponsiveContainer
 } from 'recharts';
 
 function TrendChart({ logs }) {
 
-  const recentLogs =
-    logs.slice(0, 10).reverse();
+  const eventCounts = {};
 
-  const data = recentLogs.map(
-    (log, index) => ({
-      time: log.timestamp,
-      alerts: index + 1
-    })
-  );
+  logs.forEach((log) => {
+
+    if (!eventCounts[log.event]) {
+
+      eventCounts[log.event] = 0;
+
+    }
+
+    eventCounts[log.event]++;
+
+  });
+
+  const data = Object.entries(
+    eventCounts
+  )
+    .map(([event, count]) => ({
+      event,
+      count
+    }))
+    .sort(
+      (a, b) =>
+        b.count - a.count
+    )
+    .slice(0, 5);
 
   return (
 
@@ -41,42 +59,69 @@ function TrendChart({ logs }) {
           text-lg
           font-semibold
         ">
-          Attack Trend
+          Top Detected Events
         </h2>
 
         <div className="
           text-xs
           text-slate-500
         ">
-          Last 10 Events
+          Last 50 Logs
         </div>
 
       </div>
 
       <ResponsiveContainer
         width="100%"
-        height={300}
+        height={260}
       >
 
-        <LineChart data={data}>
+        <BarChart
+          data={data}
+          layout="vertical"
+          margin={{
+            top: 5,
+            right: 20,
+            left: 5,
+            bottom: 5
+          }}
+        >
 
           <XAxis
-            dataKey="time"
+            type="number"
             stroke="#64748b"
-            fontSize={12}
           />
 
-          <Tooltip />
+          <YAxis
+  type="category"
+  dataKey="event"
+  width={110}
+  tick={{
+    fill: '#cbd5e1',
+    fontSize: 13
+  }}
+/>
 
-          <Line
-            type="monotone"
-            dataKey="alerts"
-            stroke="#ef4444"
-            strokeWidth={3}
-            dot={false}
+          <Tooltip
+            contentStyle={{
+              backgroundColor:
+                '#111827',
+              border:
+                '1px solid #334155',
+              borderRadius:
+                '12px',
+              color: '#fff'
+            }}
           />
 
-        </LineChart>
+          <Bar
+  dataKey="count"
+  fill="#ef4444"
+  radius={[0, 8, 8, 0]}
+  barSize={28}
+/>
+
+        </BarChart>
 
       </ResponsiveContainer>
 

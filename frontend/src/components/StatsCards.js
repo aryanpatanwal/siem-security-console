@@ -21,7 +21,8 @@ function StatsCards({ logs }) {
   const failedLogins =
     logs.filter(
       (log) =>
-        log.event === 'Authentication Failure'
+        log.event === 'Authentication Failure' ||
+        log.event === 'Login Failed'
     ).length;
 
   const cards = [

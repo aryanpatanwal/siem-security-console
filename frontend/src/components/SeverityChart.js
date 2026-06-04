@@ -104,7 +104,14 @@ function SeverityChart({ logs }) {
 
           </Pie>
 
-          <Tooltip />
+          <Tooltip
+  contentStyle={{
+    backgroundColor: '#111827',
+    border: '1px solid #334155',
+    borderRadius: '12px',
+    color: '#fff'
+  }}
+/>
 
         </PieChart>
 

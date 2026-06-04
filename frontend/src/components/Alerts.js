@@ -173,7 +173,7 @@ function Alerts({ logs }) {
               text-slate-500
               text-sm
             ">
-              {alert.timestamp}
+              {new Date(alert.timestamp).toLocaleString('en-IN')}
             </div>
 
           </div>
