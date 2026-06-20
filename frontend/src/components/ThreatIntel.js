@@ -22,13 +22,18 @@ function ThreatIntel() {
   }
 )
     .then((res) => res.json())
-    .then(async (logs) => {
+.then(async (data) => {
 
-      const uniqueIPs = [
-        ...new Set(
-          logs.map((log) => log.ip)
-        )
-      ];
+  const safeLogs =
+    Array.isArray(data.logs)
+      ? data.logs
+      : [];
+
+  const uniqueIPs = [
+    ...new Set(
+      safeLogs.map((log) => log.ip)
+    )
+  ];
 
       const enrichedThreats =
         await Promise.all(

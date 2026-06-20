@@ -1,13 +1,24 @@
 function LogCard({ log }) {
 
+  const logDate =
+  isNaN(Number(log.timestamp))
+    ? new Date(log.timestamp)
+    : new Date(Number(log.timestamp));
+    console.log(
+  'RAW:',
+  log.timestamp,
+  'PARSED:',
+  logDate
+);
   return (
 
     <div className="
-      grid
-      grid-cols-[1fr_1fr_2fr_1fr_1fr_1fr]
-      items-center
-      px-6
-      py-4
+  grid
+  grid-cols-[1fr_1fr_1fr_1fr_3fr_1fr_1fr_1fr]
+  items-center
+  text-center
+  px-6
+  py-4
       border-b
       border-slate-800
       hover:bg-slate-900/40
@@ -17,16 +28,22 @@ function LogCard({ log }) {
     ">
 
       <div className="text-slate-400">
-  {new Date(log.timestamp)
-    .toLocaleDateString()}
+  {logDate.toLocaleDateString('en-IN')}
 </div>
 
 <div className="
   text-slate-400
   whitespace-nowrap
 ">
-  {new Date(log.timestamp)
-    .toLocaleTimeString()}
+  {logDate.toLocaleTimeString('en-IN')}
+</div>
+
+<div className="text-slate-300">
+  {log.hostname || 'Unknown'}
+</div>
+
+<div className="text-slate-400 capitalize">
+  {log.platform || 'Unknown'}
 </div>
 
 <div className="text-white">

@@ -21,7 +21,7 @@ function TopBar({
   const exportCSV = () => {
 
   fetch(
-  `${process.env.REACT_APP_API_URL}/logs`,
+  `${process.env.REACT_APP_API_URL}/export-logs`,
   {
     headers: {
       Authorization:
@@ -29,15 +29,22 @@ function TopBar({
     }
   }
 )
-    .then((res) => res.json())
-    .then((logs) => {
+.then((res) => {
 
-  if (!Array.isArray(logs)) {
+  if (!res.ok) {
+    throw new Error('Fetch failed');
+  }
 
-    alert('Unable to fetch logs');
+  return res.json();
 
+})
+    .then((data) => {
+
+  const logs = data || [];
+
+  if (!logs.length) {
+    alert('No logs found');
     return;
-
   }
 
       const headers =
@@ -70,7 +77,7 @@ function TopBar({
 const exportPDF = () => {
 
   fetch(
-  `${process.env.REACT_APP_API_URL}/logs`,
+  `${process.env.REACT_APP_API_URL}/export-logs`,
   {
     headers: {
       Authorization:
@@ -78,15 +85,22 @@ const exportPDF = () => {
     }
   }
 )
-    .then((res) => res.json())
-    .then((logs) => {
+.then((res) => {
 
-  if (!Array.isArray(logs)) {
+  if (!res.ok) {
+    throw new Error('Fetch failed');
+  }
 
-    alert('Unable to fetch logs');
+  return res.json();
 
+})
+    .then((data) => {
+
+  const logs = data || [];
+
+  if (!logs.length) {
+    alert('No logs found');
     return;
-
   }
 
       const doc = new jsPDF();
@@ -103,7 +117,8 @@ const exportPDF = () => {
 
       let y = 40;
 
-      logs.slice(0, 20).forEach((log) => {
+      logs.forEach((log) => {
+
 
         doc.text(
           `Event: ${log.event}`,

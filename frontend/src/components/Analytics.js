@@ -4,71 +4,126 @@ import {
   Activity,
   ServerCrash
 } from 'lucide-react';
+import {
+  useEffect,
+  useState
+} from 'react';
+
+
+  
 
 function Analytics({ logs }) {
 
-  const topIPs = {};
+  const [analyticsData,
+  setAnalyticsData] =
+  useState({
 
-  logs.forEach((log) => {
+    topIPs: [],
 
-    topIPs[log.ip] =
-      (topIPs[log.ip] || 0) + 1;
+    topUsers: [],
+
+    topDevices: [],
+
+    criticalIncidents: 0,
+
+    failedLogins: 0,
+
+    successfulLogins: 0,
+
+    uniqueAttackSources: 0
 
   });
 
-  const sortedIPs =
-    Object.entries(topIPs)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5);
+  useEffect(() => {
 
-  const highAlerts =
-    logs.filter(
-      (log) =>
-        log.severity === 'HIGH'
-    ).length;
+  fetch(
+    `${process.env.REACT_APP_API_URL}/analytics-data`,
+    {
+      headers: {
+        Authorization:
+          `Bearer ${localStorage.getItem('token')}`
+      }
+    }
+  )
 
-  const failedLogins =
-    logs.filter(
-      (log) =>
-        log.event === 'Authentication Failure' ||
-        log.event === 'Login Failed'
-    ).length;
+  .then(res => res.json())
 
-  const successfulLogins =
-    logs.filter(
-      (log) =>
-        log.event ===
-        'Successful Login'
-    ).length;
+  .then(data => {
+
+    setAnalyticsData(data);
+
+  });
+
+}, []);
+
+  
 
   const analyticsCards = [
     {
       title: 'Critical Incidents',
-      value: highAlerts,
+      value: analyticsData.criticalIncidents,
       icon: <ShieldAlert size={22} />,
       color: 'from-red-500 to-red-700'
     },
     {
       title: 'Failed Logins',
-      value: failedLogins,
+      value: analyticsData.failedLogins,
       icon: <ServerCrash size={22} />,
       color: 'from-orange-500 to-yellow-500'
     },
     {
       title: 'Successful Logins',
-      value: successfulLogins,
+      value: analyticsData.successfulLogins,
       icon: <Activity size={22} />,
       color: 'from-green-500 to-emerald-600'
     },
     {
-      title: 'Unique Attack Sources',
-      value:
-        Object.keys(topIPs).length,
-      icon: <Globe size={22} />,
-      color: 'from-cyan-500 to-blue-600'
-    }
+  title: 'Unique Attack Sources',
+  value:
+  analyticsData.uniqueAttackSources,
+  icon: <Globe size={22} />,
+  color: 'from-cyan-500 to-blue-600'
+}
   ];
+  const topUsers = Object.entries(
 
+  logs.reduce((acc, log) => {
+
+    if (
+      log.severity === 'HIGH' &&
+      log.user
+    ) {
+      acc[log.user] =
+        (acc[log.user] || 0) + 1;
+    }
+
+    return acc;
+
+  }, {})
+
+)
+.sort((a, b) => b[1] - a[1])
+.slice(0, 5);
+
+const topDevices = Object.entries(
+
+  logs.reduce((acc, log) => {
+
+    if (
+      log.severity === 'HIGH' &&
+      log.hostname
+    ) {
+      acc[log.hostname] =
+        (acc[log.hostname] || 0) + 1;
+    }
+
+    return acc;
+
+  }, {})
+
+)
+.sort((a, b) => b[1] - a[1])
+.slice(0, 5);
   return (
 
     <div>
@@ -210,7 +265,7 @@ function Analytics({ logs }) {
 
         </div>
 
-        {sortedIPs.map((ip, index) => (
+        {analyticsData.topIPs.map((ip, index) => (
 
           <div
             key={index}
@@ -242,8 +297,129 @@ function Analytics({ logs }) {
         ))}
 
       </div>
+              <div className="
+        grid
+        grid-cols-1
+        lg:grid-cols-2
+        gap-6
+        mt-8
+      ">
 
+        <div className="
+          bg-[#111827]
+          border
+          border-slate-800
+          rounded-2xl
+          overflow-hidden
+        ">
+
+          <div className="
+            px-6
+            py-5
+            border-b
+            border-slate-800
+          ">
+
+            <h2 className="
+              text-xl
+              font-semibold
+              text-white
+            ">
+              Top Targeted Users
+            </h2>
+
+          </div>
+
+          {analyticsData.topUsers.map(([user, count]) => (
+
+            <div
+              key={user}
+              className="
+                flex
+                justify-between
+                px-6
+                py-4
+                border-b
+                border-slate-800
+              "
+            >
+
+              <span className="text-white">
+                {user}
+              </span>
+
+              <span className="
+                text-red-400
+                font-semibold
+              ">
+                {count}
+              </span>
+
+            </div>
+
+          ))}
+
+        </div>
+
+        <div className="
+          bg-[#111827]
+          border
+          border-slate-800
+          rounded-2xl
+          overflow-hidden
+        ">
+
+          <div className="
+            px-6
+            py-5
+            border-b
+            border-slate-800
+          ">
+
+            <h2 className="
+              text-xl
+              font-semibold
+              text-white
+            ">
+              Top Targeted Devices
+            </h2>
+
+          </div>
+
+          {analyticsData.topDevices.map(([device, count]) => (
+
+            <div
+              key={device}
+              className="
+                flex
+                justify-between
+                px-6
+                py-4
+                border-b
+                border-slate-800
+              "
+            >
+
+              <span className="text-white">
+                {device}
+              </span>
+
+              <span className="
+                text-red-400
+                font-semibold
+              ">
+                {count}
+              </span>
+
+            </div>
+
+          ))}
+
+        </div>
+
+      </div>
     </div>
+    
   );
 }
 

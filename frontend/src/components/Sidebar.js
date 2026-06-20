@@ -1,10 +1,13 @@
+
 import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
-  ShieldAlert,
+  BellRing,
+  MonitorSmartphone,
   BarChart3,
   Globe
 } from 'lucide-react';
+console.log('SIDEBAR VERSION NEW');
 
 function Sidebar({
   activePage,
@@ -19,9 +22,14 @@ function Sidebar({
       icon: <LayoutDashboard size={20} />
     },
     {
+      name: 'agents',
+      label: 'Agents',
+      icon: <MonitorSmartphone size={20} />
+    },
+    {
       name: 'alerts',
       label: 'Alerts',
-      icon: <ShieldAlert size={20} />
+      icon: <BellRing size={20} />
     },
     {
       name: 'analytics',
@@ -88,7 +96,6 @@ function Sidebar({
         </div>
 
         <div className="space-y-2">
-
           {menuItems.map((item) => (
 
             <motion.button

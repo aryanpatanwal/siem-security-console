@@ -1,7 +1,11 @@
 require('dotenv').config();
+require('./initDb');
+const axios = require('axios');
 const chokidar = require('chokidar');
 const os = require('os');
 const fs = require('fs');
+const db =
+  require('./db');
 const { execSync } = require('child_process');
 function getDeviceId() {
 
@@ -31,6 +35,38 @@ function getDeviceId() {
   }
 
 }
+function getLocalIP() {
+
+  const interfaces =
+    os.networkInterfaces();
+
+  for (const name of Object.keys(interfaces)) {
+
+    if (
+      name.includes('vEthernet') ||
+      name.includes('WSL')
+    ) {
+      continue;
+    }
+
+    for (const net of interfaces[name]) {
+
+      if (
+        net.family === 'IPv4' &&
+        !net.internal
+      ) {
+
+        return net.address;
+
+      }
+
+    }
+
+  }
+
+  return 'Unknown';
+
+}
 
 const DEVICE_ID = getDeviceId();
 
@@ -40,27 +76,18 @@ const express = require('express');
 const cors = require('cors');
 const http = require('http');
 const { Server } = require('socket.io');
-const mongoose = require('mongoose');
-const Log = require('./models/Log');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const User = require('./models/User');
 const auth = require('./middleware/auth');
-const getWindowsEvents =
-  require('./windowsLogs');
 
 const app = express();
 
-const MONGO_URI = process.env.MONGO_URI;
 const JWT_SECRET = process.env.JWT_SECRET;
 const CLIENT_URL = process.env.CLIENT_URL;
-const isWindows =
-  process.platform === 'win32';
+const PORT =
+  process.env.PORT || 5000;
 
-if (!MONGO_URI) {
-  console.error('Missing MONGO_URI environment variable');
-  process.exit(1);
-}
+
 
 if (!JWT_SECRET) {
   console.error('Missing JWT_SECRET environment variable');
@@ -72,13 +99,6 @@ if (!CLIENT_URL) {
   process.exit(1);
 }
 
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log('MongoDB Connected');
-  })
-  .catch((err) => {
-    console.log(err);
-  });
 
 app.use(cors({
   origin: CLIENT_URL
@@ -95,6 +115,10 @@ const io = new Server(server, {
 
 
 const failedAttempts = {};
+const successfulAttempts = {};
+const compromiseTracker = {};
+const sprayTracker = {};
+const privilegeTracker = {};
 
 
 app.get('/', (req, res) => {
@@ -106,23 +130,84 @@ app.get('/logs', auth, async (req, res) => {
 
     const hostname = os.hostname();
 
-   const logs = await Log.find({
-  deviceId: DEVICE_ID
-})
-.sort({ _id: -1 })
-.limit(50);
+   const page =
+  Number(req.query.page) || 1;
 
+const limit = 50;
 
-    console.log('HOSTNAME:', os.hostname());
-    console.log('LOG COUNT:', logs.length);
-    console.log('REQUEST DEVICE:', DEVICE_ID);
-console.log(
-  logs.map(l => ({
-    event: l.event,
-    deviceId: l.deviceId
-  }))
+db.all(
+
+  `
+  SELECT *
+  FROM logs
+  ORDER BY timestamp DESC
+  LIMIT ?
+  OFFSET ?
+  `,
+
+  [
+
+    limit,
+
+    (page - 1) * limit
+
+  ],
+
+  (err, logs) => {
+
+    if (err) {
+
+      return res
+        .status(500)
+        .json({
+          error: err.message
+        });
+
+    }
+
+    db.get(
+
+      `
+      SELECT COUNT(*) as count
+      FROM logs
+      `,
+
+      [],
+
+      (err2, row) => {
+
+        if (err2) {
+
+          return res
+            .status(500)
+            .json({
+              error:
+                err2.message
+            });
+
+        }
+
+        res.json({
+
+          logs,
+
+          totalPages:
+            Math.ceil(
+              row.count /
+              limit
+            )
+
+        });
+
+      }
+
+    );
+
+  }
+
 );
-    res.json(logs);
+
+
 
   } catch (error) {
 
@@ -133,23 +218,524 @@ console.log(
   }
 
 });
-app.get('/device', (req, res) => {
+app.get(
+  '/export-logs',
+  auth,
+  (req, res) => {
 
-  res.json({
-    deviceId: DEVICE_ID
-  });
+    db.all(
+
+      `
+      SELECT *
+      FROM logs
+      ORDER BY timestamp DESC
+      `,
+
+      [],
+
+      (err, logs) => {
+
+        if (err) {
+
+          return res.status(500).json({
+            error: err.message
+          });
+
+        }
+
+        res.json(logs);
+
+      }
+
+    );
+
+  }
+);
+app.get(
+  '/dashboard-stats',
+  auth,
+  async (req, res) => {
+
+    db.all(
+      `
+      SELECT *
+      FROM logs
+      `,
+      [],
+      (err, logs) => {
+
+        if (err) {
+
+          return res
+            .status(500)
+            .json({
+              error: err.message
+            });
+
+        }
+
+        const criticalAlerts =
+          logs.filter(
+            log =>
+              log.severity === 'HIGH'
+          ).length;
+
+        const totalEvents =
+          logs.length;
+
+        const suspiciousIPs =
+          new Set(
+            logs.map(
+              log => log.ip
+            )
+          ).size;
+
+        const failedLogins =
+  logs.filter(
+    log =>
+
+      log.event === 'Authentication Failure' ||
+
+      log.event === 'Login Failed' ||
+
+      log.event === 'BRUTE FORCE DETECTED' ||
+
+      log.event === 'PASSWORD SPRAYING DETECTED'
+
+  ).length;
+
+        res.json({
+
+          criticalAlerts,
+
+          totalEvents,
+
+          suspiciousIPs,
+
+          failedLogins
+
+        });
+
+      }
+
+    );
+
+  }
+);
+app.get(
+  '/analytics-data',
+  auth,
+  (req, res) => {
+
+    db.all(
+      `
+      SELECT *
+      FROM logs
+      `,
+      [],
+      (err, logs) => {
+
+        if (err) {
+
+          return res
+            .status(500)
+            .json({
+              error: err.message
+            });
+
+        }
+
+        const topIPs = {};
+
+        logs.forEach(log => {
+
+          topIPs[log.ip] =
+            (topIPs[log.ip] || 0) + 1;
+
+        });
+
+        const sortedIPs =
+          Object.entries(topIPs)
+            .sort(
+              (a, b) =>
+                b[1] - a[1]
+            )
+            .slice(0, 5);
+
+        const topUsers =
+          Object.entries(
+
+            logs.reduce(
+              (acc, log) => {
+
+                if (
+                  log.severity === 'HIGH' &&
+                  log.user
+                ) {
+
+                  acc[log.user] =
+                    (acc[log.user] || 0) + 1;
+
+                }
+
+                return acc;
+
+              },
+
+              {}
+
+            )
+
+          )
+          .sort(
+            (a, b) =>
+              b[1] - a[1]
+          )
+          .slice(0, 5);
+
+        const topDevices =
+          Object.entries(
+
+            logs.reduce(
+              (acc, log) => {
+
+                if (
+                  log.severity === 'HIGH' &&
+                  log.hostname
+                ) {
+
+                  acc[log.hostname] =
+                    (acc[log.hostname] || 0) + 1;
+
+                }
+
+                return acc;
+
+              },
+
+              {}
+
+            )
+
+          )
+          .sort(
+            (a, b) =>
+              b[1] - a[1]
+          )
+          .slice(0, 5);
+
+        const criticalIncidents =
+          logs.filter(
+            log =>
+              log.severity === 'HIGH'
+          ).length;
+
+        const failedLogins =
+          logs.filter(
+            log =>
+              log.event === 'Authentication Failure' ||
+              log.event === 'Login Failed'
+          ).length;
+
+        const successfulLogins =
+          logs.filter(
+            log =>
+              log.event === 'Successful Login'
+          ).length;
+
+        const uniqueAttackSources =
+          new Set(
+            logs.map(log => log.ip)
+          ).size;
+
+        res.json({
+
+          topIPs: sortedIPs,
+
+          topUsers,
+
+          topDevices,
+
+          criticalIncidents,
+
+          failedLogins,
+
+          successfulLogins,
+
+          uniqueAttackSources
+
+        });
+
+      }
+
+    );
+
+  }
+);
+app.get(
+  '/alerts-data',
+  auth,
+  (req, res) => {
+
+    db.all(
+
+      `
+      SELECT *
+      FROM logs
+      WHERE severity = 'HIGH'
+      ORDER BY timestamp DESC
+      `,
+
+      [],
+
+      (err, alerts) => {
+
+        if (err) {
+
+          return res
+            .status(500)
+            .json({
+              error: err.message
+            });
+
+        }
+
+        res.json(alerts);
+
+      }
+
+    );
+
+  }
+);
+app.get(
+  '/devices',
+  (req, res) => {
+
+    db.all(
+
+      `
+      SELECT *
+      FROM devices
+      ORDER BY lastSeen DESC
+      `,
+
+      [],
+
+      (err, devices) => {
+
+        if (err) {
+
+          return res
+            .status(500)
+            .json({
+              error: err.message
+            });
+
+        }
+
+        db.all(
+
+          `
+          SELECT *
+          FROM logs
+          `,
+
+          [],
+
+          (err2, logs) => {
+
+            if (err2) {
+
+              return res
+                .status(500)
+                .json({
+                  error:
+                    err2.message
+                });
+
+            }
+
+            const enrichedDevices =
+
+              devices.map(device => {
+
+                const deviceLogs =
+
+                  logs.filter(
+                    log =>
+                      log.deviceId ===
+                      device.deviceId
+                  );
+
+                const lastLog =
+
+                  deviceLogs.sort(
+                    (a, b) =>
+                      Number(
+                        b.timestamp
+                      ) -
+                      Number(
+                        a.timestamp
+                      )
+                  )[0];
+
+                return {
+
+                  ...device,
+
+                  totalLogs:
+                    deviceLogs.length,
+
+                  lastEvent:
+                    lastLog
+                      ? lastLog.event
+                      : 'None'
+
+                };
+
+              });
+
+            res.json(
+              enrichedDevices
+            );
+
+          }
+
+        );
+
+      }
+
+    );
+
+  }
+);
+app.post('/api/agent/logs', async (req, res) => {
+
+  try {
+
+    const log = req.body;
+    
+
+    db.run(
+
+  `
+  INSERT OR REPLACE INTO devices
+  (
+    deviceId,
+    hostname,
+    platform,
+    ip,
+    lastSeen
+  )
+  VALUES
+  (?, ?, ?, ?, ?)
+  `,
+
+  [
+
+    log.deviceId,
+
+    log.hostname,
+
+    log.platform,
+
+    log.ip,
+
+    new Date().toISOString()
+
+  ]
+
+);
+
+  
+  console.log(
+  'INSERTING INTO SQLITE:',
+  log.event
+);
+  db.run(
+
+  `
+  INSERT INTO logs
+  (
+    deviceId,
+    hostname,
+    platform,
+    event,
+    severity,
+    user,
+    ip,
+    timestamp
+  )
+  VALUES
+  (?, ?, ?, ?, ?, ?, ?, ?)
+  `,
+
+  [
+    log.deviceId,
+    log.hostname,
+    log.platform,
+    log.event,
+    log.severity,
+    log.user,
+    log.ip,
+    log.timestamp
+  ]
+
+);
+
+io.emit(
+  'newLog',
+  log
+);
+    
+
+    res.status(200).json({
+      message: 'Log received'
+    });
+
+  }
+
+  catch (err) {
+
+    console.error(err);
+
+    res.status(500).json({
+      message: 'Failed'
+    });
+
+  }
 
 });
 app.post('/register', async (req, res) => {
 
-    try {
+  try {
 
-        const { username, email, password } = req.body;
+    const {
+      username,
+      email,
+      password
+    } = req.body;
 
-        const existingUser =
-          await User.findOne({
-            email
+    db.get(
+
+      `
+      SELECT *
+      FROM users
+      WHERE email = ?
+      `,
+
+      [email],
+
+      async (err, existingUser) => {
+
+        if (err) {
+
+          return res.status(500).json({
+            error: err.message
           });
+
+        }
 
         if (existingUser) {
 
@@ -166,478 +752,259 @@ app.post('/register', async (req, res) => {
             10
           );
 
-        const user = new User({
+        db.run(
+
+          `
+          INSERT INTO users
+          (
             username,
             email,
-            password: hashedPassword
-        });
+            password
+          )
+          VALUES
+          (?, ?, ?)
+          `,
 
-        await user.save();
+          [
 
-        res.json({ message: 'User registered successfully' });
+            username,
 
-    } catch (error) {
+            email,
 
-        res.status(500).json({ error: error.message });
+            hashedPassword
 
-    }
-});
-app.post('/login', async (req, res) => {
+          ],
 
-    try {
+          (insertErr) => {
 
-        const { email, password } = req.body;
+            if (insertErr) {
 
-        const user = await User.findOne({ email });
+              return res
+                .status(500)
+                .json({
+                  error:
+                    insertErr.message
+                });
 
-        if (!user) {
-            return res.status(400).json({
-                message: 'User not found'
+            }
+
+            res.json({
+
+              message:
+                'User registered successfully'
+
             });
-        }
 
-        const isMatch = await bcrypt.compare(
-            password,
-            user.password
+          }
+
         );
-
-        if (!isMatch) {
-            return res.status(400).json({
-                message: 'Invalid credentials'
-            });
-        }
-
-        const token = jwt.sign(
-            { userId: user._id },
-            JWT_SECRET,
-            { expiresIn: '1d' }
-        );
-
-        res.json({
-            token,
-            username: user.username
-        });
-
-    } catch (error) {
-
-        res.status(500).json({ error: error.message });
-
-    }
-});
-const logFile = '/var/log/auth.log';
-
-let lastSize = 0;
-
-function parseLogLine(line) {
-
-  let severity = 'LOW';
-
-  let event = 'System Activity';
-
-  let user = extractUser(line);
-
-  let ip = extractIP(line);
-
-  const lowerLine =
-    line.toLowerCase();
-
-  if (
-  lowerLine.includes('cron') &&
-  lowerLine.includes('session opened')
-) {
-  return null;
-}
-
-  if (
-
-  !lowerLine.includes('authentication failure') &&
-  !lowerLine.includes('failed password') &&
-  !lowerLine.includes('password check failed') &&
-  !lowerLine.includes('maximum 3 incorrect authentication attempts') &&
-  !lowerLine.includes('session opened') &&
-  !lowerLine.includes('accepted password') &&
-  !lowerLine.includes('invalid user') &&
-  !lowerLine.includes('sudo')
-
-) {
-
-  return null;
-
-}
-
-  else if (
-
-    lowerLine.includes('password check failed') ||
-    lowerLine.includes('failed password') ||
-    lowerLine.includes('incorrect password') ||
-    lowerLine.includes('maximum 3 incorrect authentication attempts')
-
-) {
-
-    event =
-      'Authentication Failure';
-
-    severity = 'HIGH';
-
-}
-
-  else if (
-    lowerLine.includes(
-      'session opened'
-    )
-  ) {
-
-    event = 'Session Opened';
-
-    severity = 'LOW';
-
-  }
-
-  else if (
-
-  lowerLine.includes('sudo') &&
-
-  !lowerLine.includes('authentication failure') &&
-
-  !lowerLine.includes('failed') &&
-
-  !lowerLine.includes('incorrect authentication')
-
-) {
-
-    event =
-      'Sudo Command Executed';
-
-    severity = 'MEDIUM';
-
-  }
-
-  else if (
-    lowerLine.includes(
-      'invalid user'
-    )
-  ) {
-
-    event =
-      'Invalid User Attempt';
-
-    severity = 'HIGH';
-
-  }
-
-  else if (
-    lowerLine.includes(
-      'accepted password'
-    )
-  ) {
-
-    event =
-      'Successful SSH Login';
-
-    severity = 'LOW';
-
-  }
-  return {
-
-  id: Date.now(),
-
-  deviceId: DEVICE_ID,
-
-  hostname: os.hostname(),
-
-  event,
-
-  severity,
-
-  ip,
-
-  user,
-
-  rawLog: line,
-
-  timestamp: new Date()
-
-};
-
-}
-
-function extractIP(line) {
-
-  const ipRegex =
-    /(\d+\.\d+\.\d+\.\d+)/;
-
-  const match =
-    line.match(ipRegex);
-
-  if (match) {
-  return match[0];
-}
-
-if (
-  line.includes('sudo') ||
-  line.includes('pam_unix') ||
-  line.includes('tty')
-) {
-  return '127.0.0.1';
-}
-
-return '127.0.0.1';
-
-}
-
-function extractUser(line) {
-
-  const patterns = [
-
-    /user \(([^)]+)\)/,
-    /ruser=([a-zA-Z0-9_-]+)/,
-    /user=([a-zA-Z0-9_-]+)/,
-    /user ([a-zA-Z0-9_-]+)/,
-    /for user ([a-zA-Z0-9_-]+)/,
-    /for ([a-zA-Z0-9_-]+)/,
-    /logname=([a-zA-Z0-9_-]+)/
-
-  ];
-
-  for (const pattern of patterns) {
-
-    const match = line.match(pattern);
-
-    if (
-      match &&
-      match[1] &&
-      match[1] !== 'sudo' &&
-      match[1] !== 'systemd'
-    ) {
-
-      return match[1];
-
-    }
-
-  }
-
-  return 'unknown';
-
-}
-
-if (fs.existsSync(logFile)) {
-
-  lastSize =
-    fs.statSync(logFile).size;
-
-}
-
-chokidar.watch(logFile).on(
-  'change',
-  () => {
-
-    const stats = fs.statSync(logFile);
-
-    let start = lastSize;
-    if (stats.size < lastSize) {
-      start = 0;
-    }
-
-    const stream = fs.createReadStream(logFile, {
-      start,
-      end: stats.size
-    });
-
-    let newData = '';
-
-    stream.on('data', (chunk) => {
-      newData += chunk;
-    });
-
-    stream.on('end', async () => {
-
-      const lines =
-        newData
-          .split('\n')
-          .filter((line) => line);
-
-      for (const line of lines) {
-
-        const log =
-          parseLogLine(line);
-
-           if (!log) continue;
-
-if (
-  log.event === 'Authentication Failure'
-) {
-
-  const now = Date.now();
-
-  const user = log.user;
-
-  if (!failedAttempts[user]) {
-    failedAttempts[user] = [];
-  }
-
-  failedAttempts[user].push(now);
-
-  failedAttempts[user] =
-    failedAttempts[user].filter(
-      time => now - time < 15000
-    );
-
-  if (
-    failedAttempts[user].length >= 3
-  ) {
-
-    const bruteForceLog = {
-
-  id: Date.now(),
-
-  deviceId: DEVICE_ID,
-
-  hostname: os.hostname(),
-
-  event: 'BRUTE FORCE DETECTED',
-
-  severity: 'HIGH',
-
-  ip: log.ip || '127.0.0.1',
-
-  user,
-
-  timestamp: new Date()
-
-};
-
-    const bruteLog =
-      new Log(bruteForceLog);
-
-    await bruteLog.save();
-
-    io.emit(
-      'newLog',
-      bruteForceLog
-    );
-
-    failedAttempts[user] = [];
-
-    continue;
-
-  }
-
-}
-
-
-        const newLog =
-          new Log(log);
-
-        await newLog.save();
-       
-
-        io.emit('newLog', log);
 
       }
 
-      lastSize = stats.size;
+    );
 
+  }
+
+  catch (error) {
+
+    res.status(500).json({
+      error: error.message
+    });
+
+  }
+
+});
+app.post('/login', async (req, res) => {
+
+  try {
+
+    const { email, password } = req.body;
+
+    db.get(
+
+      `
+      SELECT *
+      FROM users
+      WHERE email = ?
+      `,
+
+      [email],
+
+      async (err, user) => {
+
+        if (err) {
+
+          return res.status(500).json({
+            error: err.message
+          });
+
+        }
+
+        if (!user) {
+
+          return res.status(400).json({
+            message: 'User not found'
+          });
+
+        }
+
+        const isMatch =
+          await bcrypt.compare(
+            password,
+            user.password
+          );
+
+        if (!isMatch) {
+
+          return res.status(400).json({
+            message:
+              'Invalid credentials'
+          });
+
+        }
+
+        const token = jwt.sign(
+
+          {
+            userId: user.id
+          },
+
+          JWT_SECRET,
+
+          {
+            expiresIn: '1d'
+          }
+
+        );
+
+        res.json({
+
+          token,
+
+          username:
+            user.username
+
+        });
+
+      }
+
+    );
+
+  }
+
+  catch (error) {
+
+    res.status(500).json({
+      error: error.message
+    });
+
+  }
+
+});
+
+
+// setInterval(() => {
+
+//   const cutoff =
+//     Date.now() -
+//     (30 * 24 * 60 * 60 * 1000);
+
+//   db.run(
+
+//     `
+//     DELETE FROM logs
+//     WHERE CAST(timestamp AS INTEGER) < ?
+//     `,
+
+//     [cutoff],
+
+//     (err) => {
+
+//       if (err) {
+
+//         console.error(
+//           'Retention Error:',
+//           err
+//         );
+
+//       } else {
+
+//         console.log(
+//           'Old logs removed'
+//         );
+
+//       }
+
+//     }
+
+//   );
+
+// }, 3600000);
+
+const cutoff =
+  Date.now() -
+  (30 * 24 * 60 * 60 * 1000);
+
+// db.run(
+
+//   `
+//   DELETE FROM logs
+//   WHERE CAST(timestamp AS INTEGER) < ?
+//   `,
+
+//   [cutoff]
+
+// );
+app.post(
+  '/api/agent/heartbeat',
+  (req, res) => {
+
+    const {
+      deviceId,
+      hostname,
+      platform,
+      ip,
+      lastSeen
+    } = req.body;
+
+    db.run(
+
+      `
+      INSERT OR REPLACE INTO devices
+      (
+        deviceId,
+        hostname,
+        platform,
+        ip,
+        lastSeen
+      )
+      VALUES
+      (?, ?, ?, ?, ?)
+      `,
+
+      [
+        deviceId,
+        hostname,
+        platform,
+        ip,
+        lastSeen
+      ]
+
+    );
+    io.emit(
+  'heartbeat',
+  {
+    deviceId,
+    lastSeen
+  }
+);
+
+    res.json({
+      success: true
     });
 
   }
 );
-const PORT =
-  process.env.PORT || 5000;
-
-let lastEventTime = 0;
-if (isWindows) {
-
-  console.log(
-    'Windows Event Monitoring Enabled'
-  );
-
-  setInterval(async () => {
-
-    const events =
-      await getWindowsEvents();
-
-
-    for (const event of events) {
-
-      const eventTime =
-  Number(
-    event.TimeCreated
-      .match(/\d+/)[0]
-  );
-
-if (
-  eventTime <= lastEventTime
-) {
-  continue;
-}
-
-lastEventTime =
-  eventTime;
-  let severity = 'LOW';
-
-  if (event.Id === 4625) {
-    severity = 'HIGH';
-  }
-  else if (
-    event.Id === 5379 ||
-    event.Id === 5061
-  ) {
-    severity = 'MEDIUM';
-  }
-
-  const eventNames = {
-  4624: 'Login Success',
-  4625: 'Login Failed',
-  4634: 'User Logoff',
-  4672: 'Privilege Esc',
-  4798: 'Account Enum',
-  4799: 'Group Enum',
-  5061: 'Crypto Ops',
-  5379: 'Credential Access'
-};
-const eventName =
-  eventNames[event.Id] ||
-  `Windows Event ${event.Id}`;
-
-  const log = {
-
-  id: Date.now(),
-
-  deviceId: DEVICE_ID,
-
-  hostname: os.hostname(),
-
-  event: eventName,
-
-  severity,
-
-  ip: '127.0.0.1',
-
-  user:
-    event.Id === 4624 ||
-    event.Id === 4625
-      ? 'Administrator'
-      : 'SYSTEM',
-
-  timestamp: new Date()
-
-};
-
-      const newLog =
-        new Log(log);
-
-      await newLog.save();
-
-      io.emit(
-        'newLog',
-        log
-      );
-
-    }
-
-  }, 15000);
-
-}
 server.listen(PORT, () => {
   console.log(
     `Server running on port ${PORT}`

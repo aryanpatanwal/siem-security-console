@@ -2,13 +2,38 @@ import {
   ShieldAlert
 } from 'lucide-react';
 
-function Alerts({ logs }) {
+import {
+  useEffect,
+  useState
+} from 'react';
 
-  const highAlerts =
-    logs.filter(
-      (log) =>
-        log.severity === 'HIGH'
-    );
+function Alerts() {
+  const [highAlerts,
+  setHighAlerts] =
+  useState([]);
+
+useEffect(() => {
+
+  fetch(
+    `${process.env.REACT_APP_API_URL}/alerts-data`,
+    {
+      headers: {
+        Authorization:
+          `Bearer ${localStorage.getItem('token')}`
+      }
+    }
+  )
+
+  .then(res => res.json())
+
+  .then(data => {
+
+    setHighAlerts(data);
+
+  });
+
+}, []);
+
 
   return (
 
@@ -101,7 +126,7 @@ function Alerts({ logs }) {
         {highAlerts.map((alert) => (
 
           <div
-            key={alert.id}
+            key={`${alert.deviceId}-${alert.timestamp}`}
             className="
               grid
               grid-cols-[2fr_1fr_1fr_1fr_1fr]

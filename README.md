@@ -1,364 +1,364 @@
 # SIEM Security Console
 
-A full-stack Security Information and Event Management (SIEM) platform built using React, Node.js, Express, MongoDB, Socket.IO, and JWT Authentication.
+A Security Information and Event Management (SIEM) platform developed using React, Node.js, Express and SQLite.
 
-The platform provides real-time security monitoring, threat detection, log analysis, and security visualization across both Windows and Linux environments. Security events are collected, classified, stored in MongoDB, and displayed through an interactive dashboard with live updates.
-
----
-
-## Features
-
-### Authentication & Access Control
-
-* User Registration
-* Secure Login
-* JWT Authentication
-* Protected API Routes
-* Session Management
-* Logout Functionality
+The platform collects security events from Windows and Linux endpoints using custom agents, performs basic threat detection, stores logs centrally, and provides a real-time monitoring dashboard.
 
 ---
 
-## Real-Time Security Monitoring
+# Features
 
-* Live Security Event Streaming using Socket.IO
-* Real-Time Dashboard Updates
-* Severity-Based Event Classification
-* Device-Specific Log Isolation
-* Event Persistence using MongoDB
+## Endpoint Monitoring
 
----
+- Windows Agent
+- Linux Agent
+- Device Registration
+- Heartbeat Monitoring
+- Online / Offline Agent Tracking
 
-## Windows Security Monitoring
+## Security Log Collection
 
-Monitors Windows Security Event Logs and detects:
+### Windows
 
-* Failed Login Attempts (Event ID 4625)
-* Successful Logins (Event ID 4624)
-* User Logoff Events (Event ID 4634)
-* Privilege Escalation Events (Event ID 4672)
-* Account Enumeration Events (Event ID 4798)
-* Security Group Enumeration Events (Event ID 4799)
-* Credential Access Events (Event ID 5379)
-* Cryptographic Operations Events (Event ID 5061)
+- Security Event Logs
+- Login Success Events
+- Login Failure Events
+- Credential Access Events
+- Account Enumeration Events
+- Privilege Escalation Events
 
----
+### Linux
 
-## Linux Security Monitoring
-
-Monitors Linux Authentication Logs and detects:
-
-* Authentication Failures
-* Brute Force Attempts
-* Sudo Authentication Failures
-* Failed Login Attempts
-* General System Activity
+- Authentication Failures
+- SSH Login Monitoring
+- Invalid User Attempts
+- Sudo Activity Monitoring
+- Session Monitoring
 
 ---
 
-## Security Dashboard
+## Threat Detection
 
-* Critical Alert Tracking
-* Total Security Events
-* Failed Login Monitoring
-* Suspicious IP Detection
-* Threat Severity Distribution
-* Top Detected Events
-* Live Security Logs
+### Windows
+
+- Failed Login Detection
+- Credential Access Detection
+- Account Enumeration Detection
+- Privilege Escalation Detection
+
+### Linux
+
+- Brute Force Detection
+- Password Spraying Detection
+- Possible Account Compromise Detection
+- Privilege Escalation Chain Detection
+
+---
+
+## Dashboard Capabilities
+
+- Real-Time Log Monitoring
+- Agent Inventory
+- Severity Distribution
+- Top Event Analytics
+- Search and Filtering
+- CSV Export
+- PDF Export
+
+---
+
+# Technology Stack
+
+## Frontend
+
+- React.js
+- Tailwind CSS
+- Recharts
+- Socket.IO Client
+
+## Backend
+
+- Node.js
+- Express.js
+- SQLite3
+- Socket.IO
+
+## Agents
+
+### Windows Agent
+
+- Node.js
+- PowerShell
+- Windows Security Event Logs
+
+### Linux Agent
+
+- Node.js
+- Chokidar
+- auth.log Monitoring
+
+---
+
+# System Architecture
+
+```text
++--------------------+
+| Windows Endpoint   |
+| SIEM Agent         |
++---------+----------+
+          |
+          |
+          v
+
++--------------------+
+|                    |
+|  SIEM Backend API  |
+|  Node.js/Express   |
+|                    |
++---------+----------+
+          |
+          |
+          v
+
++--------------------+
+|    SQLite DB       |
++---------+----------+
+          |
+          |
+          v
+
++--------------------+
+| React Dashboard    |
+| Security Console   |
++--------------------+
+
+          ^
+          |
+          |
+
++--------------------+
+| Linux Endpoint     |
+| SIEM Agent         |
++--------------------+
+```
+
+---
+
+# Screenshots
+
+## Dashboard
+
+Real-time overview of alerts, event volume, suspicious activity and threat distribution.
+
+![Dashboard](screenshots/Dashboard.png)
+
+---
+
+## Live Security Logs
+
+Centralized log monitoring with severity classification and event details.
+
+![Logs](screenshots/Logs.png)
+
+---
+
+## Agent Management
+
+Monitor connected Windows and Linux endpoints, online status, last seen activity and log volume.
+
+![Agents](screenshots/Agents.png)
+
+---
+
+## Alert Management
+
+View and investigate generated security alerts.
+
+![Alerts](screenshots/Alerts.png)
 
 ---
 
 ## Security Analytics
 
-* Threat Severity Analysis
-* Event Frequency Distribution
-* Attack Trend Visualization
-* Top Security Events
-* Security Metrics Overview
+Visual analysis of event trends and threat patterns.
+
+![Analytics](screenshots/Analytics.png)
 
 ---
 
 ## Threat Intelligence
 
-* Global Attack Surface Visualization
-* Suspicious Activity Tracking
-* High-Risk Threat Monitoring
-* Threat Feed Dashboard
-* Attack Origin Mapping
+Threat intelligence dashboard showing indicators and threat-related information.
+
+![Threat Intelligence](screenshots/Threat-Intel.png)
 
 ---
 
-## Security Alerts
+## Attack Surface Monitoring
 
-* Authentication Failure Alerts
-* Brute Force Detection Alerts
-* High Severity Event Alerts
-* Critical Incident Tracking
+Visualization of attack surface exposure and monitored assets.
 
----
-
-## Reporting
-
-* Export Logs to CSV
-* Export Reports to PDF
-* Historical Event Review
+![Attack Surface](screenshots/Attack-Surface.png)
 
 ---
 
-## Technology Stack
-
-### Frontend
-
-* React.js
-* Tailwind CSS
-* Recharts
-* React Simple Maps
-* Socket.IO Client
-* Lucide React
-
-### Backend
-
-* Node.js
-* Express.js
-* MongoDB Atlas
-* Mongoose
-* Socket.IO
-* JWT Authentication
-
-### Security Monitoring
-
-#### Windows
-
-* PowerShell
-* Windows Event Viewer
-* Windows Security Event Logs
-
-#### Linux
-
-* `/var/log/auth.log`
-* Authentication Log Monitoring
-* Brute Force Detection Engine
-
----
-
-## Device-Based Log Isolation
-
-Each monitored system is assigned a unique Device ID.
-
-### Windows
-
-Uses the machine UUID:
-
-```bash
-wmic csproduct get UUID
-```
-
-### Linux
-
-Uses:
-
-```bash
-cat /etc/machine-id
-```
-
-This ensures logs from different systems remain isolated and prevents events from multiple devices from being mixed together.
-
----
-
-## Project Architecture
+# Project Structure
 
 ```text
-Windows Event Logs / Linux Auth Logs
-                    │
-                    ▼
-         Threat Detection Engine
-                    │
-                    ▼
-              MongoDB Atlas
-                    │
-                    ▼
-         Socket.IO Real-Time Layer
-                    │
-                    ▼
-          Security Dashboard UI
+SIEM-Dashboard
+│
+├── frontend
+│   ├── src
+│   ├── public
+│   └── package.json
+│
+├── backend
+│   ├── agent
+│   ├── middleware
+│   ├── server.js
+│   ├── db.js
+│   ├── initDb.js
+│   └── package.json
+│
+├── release
+│   ├── windows
+│   └── linux
+│
+├── screenshots
+│
+└── README.md
 ```
 
 ---
 
-## Screenshots
+# Database
 
-### Login Page
+SQLite is used as the central log repository.
 
-![Login Page](screenshots/LoginPage.png)
+## Tables
 
----
+### users
 
-### Windows Dashboard
+Stores dashboard user accounts.
 
-![Windows Dashboard](screenshots/Windows-Dashboard.png)
+### devices
 
----
+Stores monitored endpoint information.
 
-### Windows Analytics
+### logs
 
-![Windows Analytics](screenshots/Windows-Analytics.png)
-
----
-
-### Windows Threat Intelligence
-
-![Windows Threat Intelligence](screenshots/Windows-ThreatIntel.png)
+Stores all collected security events.
 
 ---
 
-### Windows Security Logs
+# Windows Agent Installation
 
-![Windows Logs](screenshots/Windows-Logs.png)
-
----
-
-### Linux Dashboard
-
-![Linux Dashboard](screenshots/Linux-Dashboard.png)
-
----
-
-### Linux Analytics
-
-![Linux Analytics](screenshots/Linux-Analytics.png)
-
----
-
-### Linux Threat Intelligence
-
-![Linux Threat Intelligence](screenshots/Linux-ThreatIntel.png)
-
----
-
-### Linux Security Logs
-
-![Linux Logs](screenshots/Linux-Logs.png)
-
----
-
-### Linux Security Alerts
-
-![Linux Alerts](screenshots/Linux-alerts.png)
-
----
-
-### Brute Force Detection
-
-![Brute Force Detection](screenshots/BruteForce.png)
-
----
-
-### Global Attack Surface
-
-![Global Attack Surface](screenshots/GlobalAttackSurface.png)
-
----
-
-## Installation
-
-### Clone Repository
+Navigate to:
 
 ```bash
-git clone https://github.com/aryanpatanwal/siem-security-console.git
-
-cd siem-security-console
+release/windows
 ```
 
----
-
-### Backend Setup
+Run:
 
 ```bash
-cd backend
-npm install
+install.bat
 ```
 
-Create `.env`
+as Administrator.
 
-```env
-PORT=5000
+The installer:
 
-MONGO_URI=your_mongodb_connection_string
+- Creates C:\SIEM-Agent
+- Copies required files
+- Registers a Windows Scheduled Task
+- Starts automatically on system startup
 
-JWT_SECRET=your_secret_key
-```
+---
 
-Start Backend
+# Linux Agent Installation
+
+Navigate to:
 
 ```bash
-npm start
+release/linux
 ```
 
----
-
-### Frontend Setup
+Run:
 
 ```bash
-cd frontend
-npm install
+chmod +x install.sh
+sudo ./install.sh
 ```
 
-Create `.env`
+The installer:
 
-```env
-REACT_APP_API_URL=http://localhost:5000
-```
-
-Start Frontend
-
-```bash
-npm start
-```
+- Installs dependencies
+- Deploys the Linux Agent
+- Monitors authentication logs
+- Sends events to the SIEM server
 
 ---
 
-## Demonstrated Security Events
+# Threat Detection Rules
 
-### Windows
+## Brute Force Detection
 
-* Login Failed
-* User Logoff
-* Privilege Escalation
-* Credential Access
-* Cryptographic Operations
-* Account Enumeration
-* Security Group Enumeration
+Triggered when multiple authentication failures are detected for the same user within a short time period.
 
-### Linux
-
-* Authentication Failure
-* Brute Force Detection
-* Sudo Authentication Failure
-* System Activity Monitoring
+Severity: HIGH
 
 ---
 
-## Future Improvements
+## Password Spraying Detection
 
-* GeoIP Integration
-* Email Alerting
-* Role-Based Access Control (RBAC)
-* Multi-Host Monitoring
-* Threat Feed API Integration
-* Docker Deployment
-* Kubernetes Deployment
-* Incident Response Automation
+Triggered when a single source attempts authentication against multiple accounts.
+
+Severity: HIGH
 
 ---
 
-## Author
+## Account Compromise Detection
 
-**Aryan Patanwal**
+Triggered when repeated authentication failures are followed by a successful login.
 
-Cybersecurity Project | SIEM Security Console
+Severity: HIGH
 
 ---
 
-## License
+## Privilege Escalation Chain
 
-This project is intended for educational, research, and portfolio purposes.
+Triggered when a successful login is followed by privileged command execution.
+
+Severity: HIGH
+
+---
+
+# Reporting
+
+The dashboard supports:
+
+- CSV Export
+- PDF Export
+
+for security reporting and log analysis.
+
+---
+
+# Future Scope
+
+- Email Alerting
+- Threat Intelligence Feed Integration
+- Elasticsearch Support
+- Sysmon Integration
+- Advanced Correlation Rules
+- Multi-Tenant Support
+- Role-Based Access Control (RBAC)
+
+---
+
+# Author
+
+Aryan Patanwal
+
+Cyber Security Internship Project

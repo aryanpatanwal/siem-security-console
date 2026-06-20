@@ -5,7 +5,7 @@ function getWindowsEvents() {
   return new Promise((resolve) => {
 
     const command =
-      'powershell -Command "Get-WinEvent -LogName Security -MaxEvents 10 | Select-Object Id, TimeCreated | ConvertTo-Json"';
+  'powershell -Command "Get-WinEvent -LogName Security -MaxEvents 100 | Select-Object Id, TimeCreated, Message | ConvertTo-Json -Depth 3"';
 
     exec(
       command,

@@ -181,20 +181,7 @@ function Login({
   Create Account
 </p>
 
-      <div style={{
-        marginTop: '28px',
-        textAlign: 'center',
-        color: '#94a3b8',
-        fontSize: '14px',
-        lineHeight: '24px'
-      }}>
-
-        Demo Account<br />
-
-        aryan@gmail.com<br />
-        123456
-
-      </div>
+      
 
     </div>
 

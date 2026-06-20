@@ -1,0 +1,9 @@
+[Unit]
+Description=SIEM Agent
+
+[Service]
+ExecStart=/usr/bin/node /opt/siem-agent/linux-agent.js
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

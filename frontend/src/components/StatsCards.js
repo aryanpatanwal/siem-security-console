@@ -5,48 +5,37 @@ import {
   Globe,
   ServerCrash
 } from 'lucide-react';
+import {
+  useEffect,
+  useState
+} from 'react';
 
-function StatsCards({ logs }) {
+function StatsCards({ stats }) {
 
-  const highAlerts =
-    logs.filter(
-      (log) => log.severity === 'HIGH'
-    ).length;
-
-  const totalLogs = logs.length;
-
-  const suspiciousIPs =
-    new Set(logs.map((log) => log.ip)).size;
-
-  const failedLogins =
-    logs.filter(
-      (log) =>
-        log.event === 'Authentication Failure' ||
-        log.event === 'Login Failed'
-    ).length;
+  
 
   const cards = [
     {
       title: 'Critical Alerts',
-      value: highAlerts,
+      value: stats.criticalAlerts,
       icon: <ShieldAlert size={22} />,
       color: 'from-red-500 to-red-700'
     },
     {
       title: 'Total Events',
-      value: totalLogs,
+      value: stats.totalEvents,
       icon: <Activity size={22} />,
       color: 'from-blue-500 to-cyan-600'
     },
     {
       title: 'Suspicious IPs',
-      value: suspiciousIPs,
+      value: stats.suspiciousIPs,
       icon: <Globe size={22} />,
       color: 'from-orange-500 to-yellow-500'
     },
     {
       title: 'Failed Logins',
-      value: failedLogins,
+      value: stats.failedLogins,
       icon: <ServerCrash size={22} />,
       color: 'from-purple-500 to-pink-600'
     }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 
 import LogCard from './components/LogCard';
+import Agents from './components/Agents';
 import StatsCards from './components/StatsCards';
 import AlertBanner from './components/AlertBanner';
 import SeverityChart from './components/SeverityChart';
@@ -29,6 +30,20 @@ function App() {
     useState('dashboard');
 
   const [showRegister, setShowRegister] = useState(false);
+  const [stats, setStats] =
+  useState({
+
+    totalEvents: 0,
+
+    criticalAlerts: 0,
+
+    failedLogins: 0,
+
+    suspiciousIPs: 0
+
+  });
+  const [page, setPage] = useState(1);
+const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -37,20 +52,20 @@ function App() {
     }
    
     const fetchLogs = async () => {
-      const deviceRes = await fetch(
-  `${process.env.REACT_APP_API_URL}/device`
-);
+//       const deviceRes = await fetch(
+//   `${process.env.REACT_APP_API_URL}/device`
+// );
 
-const deviceData =
-  await deviceRes.json();
+// const deviceData =
+//   await deviceRes.json();
 
-localStorage.setItem(
-  'deviceId',
-  deviceData.deviceId
-);
+// localStorage.setItem(
+//   'deviceId',
+//   deviceData.deviceId
+// );
       try {
         const res = await fetch(
-          `${process.env.REACT_APP_API_URL}/logs`,
+  `${process.env.REACT_APP_API_URL}/logs?page=${page}`,
           {
             headers: {
               Authorization:
@@ -66,7 +81,27 @@ localStorage.setItem(
         }
 
         const data = await res.json();
-        setLogs(Array.isArray(data) ? data : []);
+
+setLogs(data.logs || []);
+setTotalPages(data.totalPages || 1);
+const statsRes =
+  await fetch(
+
+    `${process.env.REACT_APP_API_URL}/dashboard-stats`,
+
+    {
+      headers: {
+        Authorization:
+          `Bearer ${localStorage.getItem('token')}`
+      }
+    }
+
+  );
+
+const statsData =
+  await statsRes.json();
+
+setStats(statsData);
       } catch (err) {
         console.error(err);
         setLogs([]);
@@ -74,27 +109,54 @@ localStorage.setItem(
     };
 
     fetchLogs();
+    
 
-    const socket = io(
-  process.env.REACT_APP_API_URL,
-  {
-    auth: {
-      token: localStorage.getItem('token')
+    let socket;
+
+try {
+
+  socket = io(
+    process.env.REACT_APP_API_URL,
+    {
+      auth: {
+        token: localStorage.getItem('token')
+      }
     }
-  }
-);
-    socket.on('newLog', (log) => {
+  );
 
-  const currentDeviceId =
-    localStorage.getItem('deviceId');
+} catch (err) {
 
-  if (
-    log.deviceId !== currentDeviceId
-  ) {
-    return;
-  }
+  console.error(
+    'Socket connection failed',
+    err
+  );
+
+}
+   socket.on('newLog', (log) => {
 
   setLogs((prevLogs) => [log, ...prevLogs]);
+
+  setStats(prev => ({
+
+    ...prev,
+
+    totalEvents:
+      prev.totalEvents + 1,
+
+    criticalAlerts:
+      log.severity === 'HIGH'
+        ? prev.criticalAlerts + 1
+        : prev.criticalAlerts,
+
+    failedLogins:
+      (
+        log.event === 'Authentication Failure' ||
+        log.event === 'Login Failed'
+      )
+        ? prev.failedLogins + 1
+        : prev.failedLogins
+
+   }));
 
   if (
     log.event &&
@@ -110,12 +172,29 @@ localStorage.setItem(
   }
 
 });
+socket.on(
+  'heartbeat',
+  () => {
+
+    fetch(
+      `${process.env.REACT_APP_API_URL}/devices`
+    )
+      .then(res => res.json())
+      .then(data => {
+        console.log(
+          'Devices refreshed'
+        );
+      });
+
+  }
+);
+
 
     return () => {
       socket.off('newLog');
       socket.disconnect();
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, page]);
   const [sidebarOpen, setSidebarOpen] =
   useState(true);
   const filteredLogs = logs.filter((log) => {
@@ -138,6 +217,16 @@ localStorage.setItem(
     );
 
   });
+  const changePage = (newPage) => {
+
+  if (
+    newPage >= 1 &&
+    newPage <= totalPages
+  ) {
+    setPage(newPage);
+  }
+
+};
 
   if (!isAuthenticated) {
     return showRegister ? (
@@ -193,7 +282,7 @@ localStorage.setItem(
               alert={activeAlert}
             />
 
-            <StatsCards logs={logs} />
+            <StatsCards stats={stats} />
 
             <div className="
               grid
@@ -320,7 +409,8 @@ localStorage.setItem(
 
               <div className="
   grid
-  grid-cols-[1fr_1fr_2fr_1fr_1fr_1fr]
+  grid-cols-[1fr_1fr_1fr_1fr_3fr_1fr_1fr_1fr]
+  text-center
   gap-4
   px-5
   py-4
@@ -335,6 +425,8 @@ localStorage.setItem(
 
   <div>Date</div>
   <div>Time</div>
+  <div>Device</div>
+  <div>Platform</div>
   <div>Event</div>
   <div>User</div>
   <div>IP Address</div>
@@ -356,18 +448,51 @@ localStorage.setItem(
 
 ) : (
 
-  filteredLogs.map((log) => (
+  filteredLogs.map((log, index) => (
 
-    <LogCard
-      key={log.id}
-      log={log}
-    />
+  <LogCard
+    key={`${log.deviceId}-${log.timestamp}-${index}`}
+    log={log}
+  />
 
-  ))
+))
 
 )}
 
             </div>
+            <div
+  className="
+    flex
+    justify-center
+    items-center
+    gap-3
+    mt-6
+  "
+>
+
+  <button
+    onClick={() =>
+      changePage(page - 1)
+    }
+    disabled={page === 1}
+  >
+    ←
+  </button>
+
+  <span>
+    Page {page} of {totalPages}
+  </span>
+
+  <button
+    onClick={() =>
+      changePage(page + 1)
+    }
+    disabled={page === totalPages}
+  >
+    →
+  </button>
+
+</div>
 
           </>
 
@@ -380,7 +505,10 @@ localStorage.setItem(
   <Analytics logs={logs} />
 )}
 {activePage === 'alerts' && (
-  <Alerts logs={logs} />
+  <Alerts />
+)}
+{activePage === 'agents' && (
+  <Agents />
 )}
 
 
